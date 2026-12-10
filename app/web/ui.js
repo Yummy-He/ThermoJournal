@@ -219,14 +219,15 @@ function deviceList(){
     const info=document.createElement("div");
     info.className="device-id";
     const small=document.createElement("small");
-    small.textContent=address;
+    small.textContent=address.startsWith("web-") ? "档案编号 · "+address.slice(-8) : "蓝牙 MAC · "+address;
     info.append(name,small);
     const edit=document.createElement("button");
     edit.className="edit-alias";
     edit.textContent="改别名";
     edit.setAttribute("aria-label","修改 "+name+" 的别名");
     edit.onclick=()=>{
-      $("aliasAddress").textContent=address;
+      $("aliasForm").dataset.address=address;
+      $("aliasAddress").textContent=small.textContent;
       $("aliasName").value=name;
       $("aliasForm").hidden=false;
       $("aliasName").select();
@@ -336,7 +337,7 @@ $("dialog").addEventListener("close",()=>{$("aliasForm").hidden=true});
 bind("cancelAlias",()=>{$("aliasForm").hidden=true});
 $("aliasForm").onsubmit=async event=>{
   event.preventDefault();
-  const address=$("aliasAddress").textContent;
+  const address=$("aliasForm").dataset.address;
   const name=$("aliasName").value.trim();
   $("saveAlias").disabled=true;
   try{

@@ -74,7 +74,7 @@
 </main>
 <dialog id="dialog"><div class="dialoghead"><h2>设备管理</h2><button id="close" aria-label="关闭">×</button></div><div id="known"></div>
 <form id="aliasForm" hidden><label>修改设备别名<input id="aliasName" required maxlength="60"></label><small id="aliasAddress"></small><div class="alias-actions"><button type="button" class="secondary" id="cancelAlias">取消</button><button class="primary" id="saveAlias">保存别名</button></div></form><h3>添加温湿度计</h3><p id="pairHelp">支持 LYWSD03MMC 和 XMWSDJ04MMC。将设备放在电脑旁，退出米家设备页，再选择实物并关联档案。</p>
-<button class="secondary" id="scan">选择蓝牙设备</button><form id="form"><label id="archiveTargetLabel">归档目标<select id="archiveTarget"></select></label><label><span id="macLabel">已知 MAC 地址（可选）</span><input id="mac" placeholder="AA:BB:CC:DD:EE:FF" maxlength="17"></label><label>设备名称<input id="name" required placeholder="例如：卧室" maxlength="60"></label><button class="primary">保存设备</button></form><p role="status" id="dialogStatus"></p><div class="tools"><a href="#" id="allcsv">导出总表</a><button id="merge">重新合并</button></div></dialog>
+<button class="secondary" id="scan">选择蓝牙设备</button><form id="form"><label id="archiveTargetLabel">归档目标<select id="archiveTarget"></select></label><label>设备名称<input id="name" required placeholder="例如：卧室" maxlength="60"></label><details id="manualAddress"><summary>高级选项</summary><label>使用已知蓝牙 MAC 建档<input id="mac" placeholder="AA:BB:CC:DD:EE:FF" maxlength="17"></label></details><button class="primary">保存设备</button></form><p role="status" id="dialogStatus"></p><div class="tools"><a href="#" id="allcsv">导出总表</a><button id="merge">重新合并</button></div></dialog>
 <script>
 "use strict";
 const Archive = (() => {
@@ -384,7 +384,7 @@ const standalone = (()=>{
     for(const d of archive.values())target.add(new Option(d.name+" · "+d.address.slice(-5),d.address));
     target.value=known?.address || requested || "";
     target.disabled=Boolean(known || requested);
-    $("mac").value="";$("mac").required=false;
+    $("mac").value="";$("manualAddress").open=false;
     updateForm();
     $("form").hidden=false;
     if(!$("dialog").open)$("dialog").showModal();
@@ -394,12 +394,13 @@ const standalone = (()=>{
     const existing=archive.get($("archiveTarget").value);
     $("name").value=existing?.name || pending?.name || "温湿度计";
     $("name").readOnly=Boolean(existing);
-    $("mac").parentElement.hidden=Boolean(existing);
+    $("manualAddress").hidden=Boolean(existing);
   }
   async function register(){
     if(!pending)throw Error("请先选择蓝牙设备。");
     const device=pending, target=$("archiveTarget").value;
-    const key=target || ($("mac").value.trim()?Archive.id($("mac").value.trim()):"web-"+crypto.randomUUID());
+    const manualMac=$("manualAddress").open ? $("mac").value.trim() : "";
+    const key=target || (manualMac ? Archive.id(manualMac) : "web-"+crypto.randomUUID());
     const alias=Archive.name($("name").value);
     await change(async fresh=>{
       const linked=boundTo(fresh,device);
@@ -740,14 +741,15 @@ function deviceList(){
     const info=document.createElement("div");
     info.className="device-id";
     const small=document.createElement("small");
-    small.textContent=address;
+    small.textContent=address.startsWith("web-") ? "档案编号 · "+address.slice(-8) : "蓝牙 MAC · "+address;
     info.append(name,small);
     const edit=document.createElement("button");
     edit.className="edit-alias";
     edit.textContent="改别名";
     edit.setAttribute("aria-label","修改 "+name+" 的别名");
     edit.onclick=()=>{
-      $("aliasAddress").textContent=address;
+      $("aliasForm").dataset.address=address;
+      $("aliasAddress").textContent=small.textContent;
       $("aliasName").value=name;
       $("aliasForm").hidden=false;
       $("aliasName").select();
@@ -857,7 +859,7 @@ $("dialog").addEventListener("close",()=>{$("aliasForm").hidden=true});
 bind("cancelAlias",()=>{$("aliasForm").hidden=true});
 $("aliasForm").onsubmit=async event=>{
   event.preventDefault();
-  const address=$("aliasAddress").textContent;
+  const address=$("aliasForm").dataset.address;
   const name=$("aliasName").value.trim();
   $("saveAlias").disabled=true;
   try{

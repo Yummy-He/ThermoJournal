@@ -81,7 +81,7 @@ const standalone = (()=>{
     for(const d of archive.values())target.add(new Option(d.name+" · "+d.address.slice(-5),d.address));
     target.value=known?.address || requested || "";
     target.disabled=Boolean(known || requested);
-    $("mac").value="";$("mac").required=false;
+    $("mac").value="";$("manualAddress").open=false;
     updateForm();
     $("form").hidden=false;
     if(!$("dialog").open)$("dialog").showModal();
@@ -91,12 +91,13 @@ const standalone = (()=>{
     const existing=archive.get($("archiveTarget").value);
     $("name").value=existing?.name || pending?.name || "温湿度计";
     $("name").readOnly=Boolean(existing);
-    $("mac").parentElement.hidden=Boolean(existing);
+    $("manualAddress").hidden=Boolean(existing);
   }
   async function register(){
     if(!pending)throw Error("请先选择蓝牙设备。");
     const device=pending, target=$("archiveTarget").value;
-    const key=target || ($("mac").value.trim()?Archive.id($("mac").value.trim()):"web-"+crypto.randomUUID());
+    const manualMac=$("manualAddress").open ? $("mac").value.trim() : "";
+    const key=target || (manualMac ? Archive.id(manualMac) : "web-"+crypto.randomUUID());
     const alias=Archive.name($("name").value);
     await change(async fresh=>{
       const linked=boundTo(fresh,device);
