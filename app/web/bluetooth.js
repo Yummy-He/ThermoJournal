@@ -7,9 +7,15 @@ const SensorHistory=(()=>{
     return navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[uuid("ccb0")]});
   }
   function unpack(view,origin){
-    if(view.byteLength!==14)throw Error("设备历史记录格式不匹配。");
+    // The stock models share a history service. LYWSD03MMC uses whole-percent
+    // humidity bytes; XMWSDJ04MMC uses 16-bit humidity in tenths of a percent.
+    const decimalHumidity=view.byteLength===16;
+    if(!decimalHumidity && view.byteLength!==14)throw Error("无法识别 "+view.byteLength+" 字节的历史记录，已停止本次导入。");
     const seq=view.getUint32(0,true),tick=view.getUint32(4,true);
-    const high=view.getInt16(8,true)/10,wet=view.getUint8(10),low=view.getInt16(11,true)/10,dry=view.getUint8(13);
+    const high=view.getInt16(8,true)/10;
+    const wet=decimalHumidity ? view.getUint16(10,true)/10 : view.getUint8(10);
+    const low=view.getInt16(decimalHumidity ? 12 : 11,true)/10;
+    const dry=decimalHumidity ? view.getUint16(14,true)/10 : view.getUint8(13);
     if(low>high || dry>wet || wet>100)throw Error("设备返回了无效的温湿度范围。");
     const time=new Date(origin+tick*1000+8*3600000).toISOString().slice(0,19)+"+08:00";
     return [seq,time,low.toFixed(1),high.toFixed(1),dry,wet,tick].map(String);

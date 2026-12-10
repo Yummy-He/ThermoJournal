@@ -46,6 +46,22 @@ test("BLE uses original little-endian packet, distinct indices and disconnect cl
   channel.startNotifications=async()=>{emit(1);peer.dispatchEvent(new Event("gattserverdisconnected"))};
   await assert.rejects(sensor.collect(peer,()=>{},active=>transfer.push(active)),/断开/);
   assert.deepEqual(transfer,[true,false,true,false]);
+
+  // Published XMWSDJ04MMC history characteristic sample, used as the notification payload.
+  // https://github.com/pvvx/pvvx.github.io/blob/master/XMWSDJ04MMC/UUIDs.txt
+  const packet=Buffer.from("2600000050080200f5005f01ea00e200","hex");
+  counts.setUint32(4,1,true);
+  channel.startNotifications=async()=>{
+    channel.value=new DataView(packet.buffer,packet.byteOffset,packet.length);
+    channel.dispatchEvent(new Event("characteristicvaluechanged"));
+  };
+  const decimalRows=await sensor.collect(peer,()=>{});
+  const [decoded]=archive.parse(archive.encode([{address,name:"书房",rows:decimalRows}]));
+  assert.equal(decoded.values[0],"38");
+  assert.deepEqual([...decoded.values.slice(2)],["23.4","24.5","22.6","35.1","133200"]);
+  packet.writeUInt16LE(1001,10);
+  await assert.rejects(sensor.collect(peer,()=>{}),/无效的温湿度范围/);
+  assert.equal(peer.gatt.connected,false);
 });
 
 test("LCD segments show hourly maxima, signed decimals and inclusive comfort limits",()=>{
@@ -69,4 +85,7 @@ test("LCD segments show hourly maxima, signed decimals and inclusive comfort lim
   }
   assert.equal(get("lcdT").innerHTML.match(/<g /g).length,4);
   assert.equal(get("lcdH").innerHTML.match(/<g /g).length,3);
+  render(["",23.4,24.5,22.6,35.1]);
+  assert.match(get("lcdTitle").textContent,/35\.1%/);
+  assert.match(get("lcdH").innerHTML,/<rect /);
 });

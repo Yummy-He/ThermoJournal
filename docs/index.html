@@ -73,7 +73,7 @@
 <section id="records" class="card"><div class="cardhead"><div><h2>小时记录</h2><p id="tableInfo"></p></div><a class="secondary" id="download" href="#">导出设备 CSV</a></div><div class="scroll"><table><thead><tr><th>时段结束 · 北京时间</th><th>最低温度</th><th>最高温度</th><th>最低湿度</th><th>最高湿度</th></tr></thead><tbody id="rows"></tbody></table></div><div class="pages"><button id="previousPage">上一页</button><button id="nextPage">下一页</button></div></section>
 </main>
 <dialog id="dialog"><div class="dialoghead"><h2>设备管理</h2><button id="close" aria-label="关闭">×</button></div><div id="known"></div>
-<form id="aliasForm" hidden><label>修改设备别名<input id="aliasName" required maxlength="60"></label><small id="aliasAddress"></small><div class="alias-actions"><button type="button" class="secondary" id="cancelAlias">取消</button><button class="primary" id="saveAlias">保存别名</button></div></form><h3>添加温湿度计</h3><p id="pairHelp">将温湿度计放在电脑旁，退出米家设备页。首次使用此浏览器时，选择实物，再关联已有档案或新建设备。</p>
+<form id="aliasForm" hidden><label>修改设备别名<input id="aliasName" required maxlength="60"></label><small id="aliasAddress"></small><div class="alias-actions"><button type="button" class="secondary" id="cancelAlias">取消</button><button class="primary" id="saveAlias">保存别名</button></div></form><h3>添加温湿度计</h3><p id="pairHelp">支持 LYWSD03MMC 和 XMWSDJ04MMC。将设备放在电脑旁，退出米家设备页，再选择实物并关联档案。</p>
 <button class="secondary" id="scan">选择蓝牙设备</button><form id="form"><label id="archiveTargetLabel">归档目标<select id="archiveTarget"></select></label><label><span id="macLabel">已知 MAC 地址（可选）</span><input id="mac" placeholder="AA:BB:CC:DD:EE:FF" maxlength="17"></label><label>设备名称<input id="name" required placeholder="例如：卧室" maxlength="60"></label><button class="primary">保存设备</button></form><p role="status" id="dialogStatus"></p><div class="tools"><a href="#" id="allcsv">导出总表</a><button id="merge">重新合并</button></div></dialog>
 <script>
 "use strict";
@@ -239,9 +239,15 @@ const SensorHistory=(()=>{
     return navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[uuid("ccb0")]});
   }
   function unpack(view,origin){
-    if(view.byteLength!==14)throw Error("设备历史记录格式不匹配。");
+    // The stock models share a history service. LYWSD03MMC uses whole-percent
+    // humidity bytes; XMWSDJ04MMC uses 16-bit humidity in tenths of a percent.
+    const decimalHumidity=view.byteLength===16;
+    if(!decimalHumidity && view.byteLength!==14)throw Error("无法识别 "+view.byteLength+" 字节的历史记录，已停止本次导入。");
     const seq=view.getUint32(0,true),tick=view.getUint32(4,true);
-    const high=view.getInt16(8,true)/10,wet=view.getUint8(10),low=view.getInt16(11,true)/10,dry=view.getUint8(13);
+    const high=view.getInt16(8,true)/10;
+    const wet=decimalHumidity ? view.getUint16(10,true)/10 : view.getUint8(10);
+    const low=view.getInt16(decimalHumidity ? 12 : 11,true)/10;
+    const dry=decimalHumidity ? view.getUint16(14,true)/10 : view.getUint8(13);
     if(low>high || dry>wet || wet>100)throw Error("设备返回了无效的温湿度范围。");
     const time=new Date(origin+tick*1000+8*3600000).toISOString().slice(0,19)+"+08:00";
     return [seq,time,low.toFixed(1),high.toFixed(1),dry,wet,tick].map(String);
@@ -305,7 +311,7 @@ const standalone = (()=>{
     return (archive.get(address)?.rows || []).map(r=>[r[1],...r.slice(2,6).map(Number)]);
   }
   function message(error){
-    if(error.name==="NotFoundError")return "没有选中设备或找不到历史服务。请确认型号为 LYWSD03MMC，并退出米家设备页。";
+    if(error.name==="NotFoundError")return "没有选中设备或找不到历史服务。请确认型号为 LYWSD03MMC 或 XMWSDJ04MMC，并退出米家设备页。";
     if(error.name==="SecurityError")return "浏览器限制了此次访问。请使用桌面 Chrome；若本地文件模式受限，可将同一 HTML 放在 HTTPS 静态站点上打开。";
     if(error.name==="NotAllowedError")return "浏览器未授予所需权限。请重新选择设备或数据文件夹。";
     return error.message || String(error);
@@ -497,7 +503,7 @@ function drawLcdNumber(group, value, right, top, maxWidth, scale) {
 
 function renderLcd(row) {
   const temperature = row ? Number(row[2]).toFixed(1) : "--.-";
-  const humidity = row ? String(Math.round(row[4])) : "--";
+  const humidity = row ? Number(row[4]).toFixed(1).replace(/\.0$/, "") : "--";
   drawLcdNumber($("lcdT"), temperature.length <= 6 ? temperature : "--.-", 96, 21, 91, 1.22);
   drawLcdNumber($("lcdH"), humidity, 96, 74, 43, .72);
 

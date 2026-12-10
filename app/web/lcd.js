@@ -36,7 +36,7 @@ function drawLcdNumber(group, value, right, top, maxWidth, scale) {
 
 function renderLcd(row) {
   const temperature = row ? Number(row[2]).toFixed(1) : "--.-";
-  const humidity = row ? String(Math.round(row[4])) : "--";
+  const humidity = row ? Number(row[4]).toFixed(1).replace(/\.0$/, "") : "--";
   drawLcdNumber($("lcdT"), temperature.length <= 6 ? temperature : "--.-", 96, 21, 91, 1.22);
   drawLcdNumber($("lcdH"), humidity, 96, 74, 43, .72);
 

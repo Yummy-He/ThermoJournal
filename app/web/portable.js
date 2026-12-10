@@ -8,7 +8,7 @@ const standalone = (()=>{
     return (archive.get(address)?.rows || []).map(r=>[r[1],...r.slice(2,6).map(Number)]);
   }
   function message(error){
-    if(error.name==="NotFoundError")return "没有选中设备或找不到历史服务。请确认型号为 LYWSD03MMC，并退出米家设备页。";
+    if(error.name==="NotFoundError")return "没有选中设备或找不到历史服务。请确认型号为 LYWSD03MMC 或 XMWSDJ04MMC，并退出米家设备页。";
     if(error.name==="SecurityError")return "浏览器限制了此次访问。请使用桌面 Chrome；若本地文件模式受限，可将同一 HTML 放在 HTTPS 静态站点上打开。";
     if(error.name==="NotAllowedError")return "浏览器未授予所需权限。请重新选择设备或数据文件夹。";
     return error.message || String(error);
